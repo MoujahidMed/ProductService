@@ -1,0 +1,102 @@
+﻿@{
+    ViewData["Title"] = "Nouveau Produit";
+}
+
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h3 class="mb-0"><i class="bi bi-plus-circle"></i> Ajouter un produit</h3>
+                </div>
+                <div class="card-body">
+                    <form id="createProductForm">
+                        <div class="mb-3">
+                            <label for="Name" class="form-label">Nom du produit</label>
+                            <input type="text" class="form-control" id="Name" required placeholder="Ex: iPhone 16">
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="Description" class="form-label">Description</label>
+                            <textarea class="form-control" id="Description" rows="3" required placeholder="Une courte description..."></textarea>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="Price" class="form-label">Prix (€)</label>
+                                <input type="number" class="form-control" id="Price" step="0.01" min="0" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="StockQuantity" class="form-label">Stock initial</label>
+                                <input type="number" class="form-control" id="StockQuantity" min="1" value="10" required>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="ImageUrl" class="form-label">URL de l'image</label>
+                            <input type="text" class="form-control" id="ImageUrl" placeholder="http://..." value="https://placehold.co/400x300?text=Produit">
+                            <div class="form-text">Laissez par défaut pour une image générique.</div>
+                        </div>
+
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                            <a href="/" class="btn btn-secondary me-md-2">Annuler</a>
+                            <button type="submit" class="btn btn-primary">
+                                <span id="btnSpinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+                                Enregistrer le produit
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById('createProductForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const btn = document.querySelector('button[type="submit"]');
+            const spinner = document.getElementById('btnSpinner');
+
+            // Désactiver le bouton pendant le chargement
+            btn.disabled = true;
+            spinner.classList.remove('d-none');
+
+            // Récupération des données
+            const productData = {
+                name: document.getElementById('Name').value,
+                description: document.getElementById('Description').value,
+                price: parseFloat(document.getElementById('Price').value),
+                stockQuantity: parseInt(document.getElementById('StockQuantity').value),
+                imageUrl: document.getElementById('ImageUrl').value
+            };
+
+            try {
+                // Appel à l'API interne du même microservice
+                const response = await fetch('/api/Product', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(productData)
+                });
+
+                if (response.ok) {
+                    alert("Produit créé avec succès !");
+                    window.location.href = "/"; // Retour à l'accueil
+                } else {
+                    const error = await response.text();
+                    alert("Erreur lors de la création : " + error);
+                }
+            } catch (error) {
+                console.error(error);
+                alert("Erreur de connexion au serveur.");
+            } finally {
+                btn.disabled = false;
+                spinner.classList.add('d-none');
+            }
+        });
+    </script>
+}

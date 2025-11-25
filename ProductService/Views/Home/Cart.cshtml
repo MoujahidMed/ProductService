@@ -1,0 +1,227 @@
+@{
+ViewData["Title"] = "Mon Panier";
+}
+
+<div class="container mt-4">
+	<div id="error-message-area"></div>
+
+	<h2>
+		<i class="bi bi-cart3"></i> Mon Panier
+	</h2>
+
+	<div id="loading" class="text-center my-5">
+		<div class="spinner-border text-primary" role="status">
+			<span class="visually-hidden">Chargement...</span>
+		</div>
+		<p class="text-muted mt-2">Connexion au service panier...</p>
+	</div>
+
+	<div id="emptyCart" class="alert alert-info d-none">
+		Votre panier est vide. <a href="/">Retourner aux achats</a>.
+	</div>
+
+	<div id="cartContent" class="d-none">
+		<table class="table table-hover mt-3 align-middle">
+			<thead class="table-light">
+				<tr>
+					<th>Produit</th>
+					<th>Prix Unit.</th>
+					<th>Quantité</th>
+					<th>Total</th>
+					<th>Action</th>
+				</tr>
+			</thead>
+			<tbody id="cartItemsBody">
+				<!-- Les lignes seront générées ici par JS -->
+			</tbody>
+			<tfoot>
+				<tr class="table-active">
+					<td colspan="3" class="text-end fw-bold">Grand Total :</td>
+					<td id="grandTotal" class="fw-bold fs-5 text-primary">0.00 €</td>
+					<td></td>
+				</tr>
+			</tfoot>
+		</table>
+
+		<div class="d-flex justify-content-between mt-4">
+			<a href="/" class="btn btn-outline-secondary">
+				<i class="bi bi-arrow-left"></i> Continuer les achats
+			</a>
+			<div>
+				<button onclick="clearCart()" class="btn btn-outline-danger me-2">
+					<i class="bi bi-trash"></i> Vider
+				</button>
+				<button class="btn btn-success btn-lg">
+					Passer la commande <i class="bi bi-check-circle"></i>
+				</button>
+			</div>
+		</div>
+	</div>
+</div>
+
+@section Scripts {
+<script>
+	// Configuration
+		function getOrCreateUserId() {
+			// On regarde si l'utilisateur a déjà un ID dans son navigateur
+			let userId = localStorage.getItem("shop_user_id");
+
+			// Si pas d'ID, on en crée un nouveau aléatoire
+			if (!userId) {
+				userId = "user_" + Math.random().toString(36).substr(2, 9) + Date.now();
+				localStorage.setItem("shop_user_id", userId);
+			}
+			return userId;
+		}
+
+		const USER_ID = getOrCreateUserId();
+		console.log("ID Utilisateur actuel :", USER_ID);
+			const CART_API_URL = "http://172.189.58.48/gateway/cart";
+
+	// Chargement au démarrage
+	document.addEventListener("DOMContentLoaded", loadCart);
+
+	async function loadCart() {
+	const loadingDiv = document.getElementById('loading');
+	const errorArea = document.getElementById('error-message-area');
+
+	// Reset de l'affichage
+	errorArea.innerHTML = '';
+	loadingDiv.classList.remove('d-none');
+	document.getElementById('cartContent').classList.add('d-none');
+	document.getElementById('emptyCart').classList.add('d-none');
+
+	try {
+	const response = await fetch(`${CART_API_URL}/${USER_ID}`);
+
+	if (!response.ok) {
+	throw new Error(`Erreur serveur (${response.status})`);
+	}
+
+	const cart = await response.json();
+	renderCart(cart);
+	} catch (error) {
+	console.error("Erreur Panier:", error);
+	showErrorUI(error);
+	} finally {
+	loadingDiv.classList.add('d-none');
+	}
+	}
+
+	function showErrorUI(error) {
+	const errorArea = document.getElementById('error-message-area');
+	errorArea.innerHTML = `
+	<div class="alert alert-warning d-flex align-items-center" role="alert">
+		<i class="bi bi-exclamation-triangle-fill flex-shrink-0 me-2" style="font-size: 1.5rem;"></i>
+		<div>
+			<strong>Impossible de charger le panier.</strong>
+			<br>
+				<small>
+					Vérifiez que le <code>CartService</code> tourne sur le port 5000 et que vous accédez à cette page via <code>http://localhost:5001</code> (pas HTTPS).
+				</small>
+				<div class="mt-1 text-muted fst-italic">Détail : ${error.message}</div>
+			</div>
+	</div>
+	`;
+	}
+
+	function renderCart(cart) {
+	const tbody = document.getElementById('cartItemsBody');
+	const cartContent = document.getElementById('cartContent');
+	const emptyCart = document.getElementById('emptyCart');
+
+	tbody.innerHTML = '';
+	let totalGlobal = 0;
+
+	if (!cart.items || cart.items.length === 0) {
+	cartContent.classList.add('d-none');
+	emptyCart.classList.remove('d-none');
+	return;
+	}
+
+	cartContent.classList.remove('d-none');
+	emptyCart.classList.add('d-none');
+
+	cart.items.forEach(item => {
+	// Calcul du total de la ligne
+	// Note: Si le CartService ne renvoie pas le prix, assurez-vous de l'envoyer lors du AddItem
+	const price = item.price || 0;
+	const lineTotal = price * item.quantity;
+	totalGlobal += lineTotal;
+
+	const tr = document.createElement('tr');
+	tr.innerHTML = `
+	<td>
+		<span class="fw-bold">${item.productName || 'Produit #' + item.productId}</span>
+	</td>
+	<td>${price.toFixed(2)} €</td>
+	<td>
+		<div class="input-group input-group-sm" style="width: 120px;">
+			<button class="btn btn-outline-secondary" onclick="updateQty('${item.productId}', ${item.quantity - 1})">
+				<i class="bi bi-dash"></i>
+			</button>
+			<input type="text" class="form-control text-center bg-white" value="${item.quantity}" readonly="">
+				<button class="btn btn-outline-secondary" onclick="updateQty('${item.productId}', ${item.quantity + 1})">
+					<i class="bi bi-plus"></i>
+				</button>
+			</div>
+	</td>
+	<td class="fw-bold">${lineTotal.toFixed(2)} €</td>
+	<td>
+		<button class="btn btn-outline-danger btn-sm" onclick="removeItem('${item.productId}')" title="Supprimer">
+			<i class="bi bi-trash"></i>
+		</button>
+	</td>
+	`;
+	tbody.appendChild(tr);
+	});
+
+	document.getElementById('grandTotal').innerText = totalGlobal.toFixed(2) + " €";
+	}
+
+	async function updateQty(productId, newQty) {
+	if (newQty < 1) return; // Pour supprimer, utiliser le bouton poubelle
+        
+        // Optimistic UI : On pourrait mettre à jour l'UI tout de suite, 
+        // mais pour la démo on attend la réponse serveur pour être sûr.
+        try {
+            const response = await fetch(`${CART_API_URL}/${USER_ID}/items/${productId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ quantity: newQty })
+            });
+            
+            if(response.ok) {
+                loadCart(); 
+            } else {
+                alert("Erreur lors de la mise à jour");
+            }
+        } catch (e) { 
+            console.error(e); 
+            alert("Impossible de contacter le serveur");
+        }
+    }
+
+    async function removeItem(productId) {
+        if(!confirm("Voulez-vous retirer cet article du panier ?")) return;
+
+        try {
+            const response = await fetch(`${CART_API_URL}/${USER_ID}/items/${productId}`, {
+                method: 'DELETE'
+            });
+            if(response.ok) loadCart();
+        } catch (e) { console.error(e); }
+    }
+
+    async function clearCart() {
+        if(!confirm("Voulez-vous vraiment vider tout votre panier ?")) return;
+
+        try {
+            const response = await fetch(`${CART_API_URL}/${USER_ID}`, {
+                method: 'DELETE'
+            });
+            if(response.ok) loadCart();
+        } catch (e) { console.error(e); }
+    }
+</script>
+}
